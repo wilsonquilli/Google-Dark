@@ -1,0 +1,13 @@
+/* Google Slides. Everything around the slides goes red & black, but the slides themselves keep their true colours so you still see what your audience sees. */
+html[data-google-dark] #pages svg g[id^="editor-"],
+html[data-google-dark] .punch-filmstrip-thumbnail svg {
+  filter: hue-rotate(50deg) invert(1) !important;
+}
+
+html[data-google-dark] :is(#pages svg g[id^="editor-"], .punch-filmstrip-thumbnail svg) :is(image, img) {
+  filter: none !important;
+}
+
+html[data-google-dark]:has(.punch-present-iframe, .punch-full-screen-element) {
+  filter: none !important;
+}

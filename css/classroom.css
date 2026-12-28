@@ -1,0 +1,4 @@
+/* Google Classroom. Class banners and theme headers are pictures: keep their real colours.  */
+html[data-google-dark] [style*="background-image"]:is([style*="/classroom/themes/"], [style*="gstatic.com/classroom"]) {
+  filter: hue-rotate(50deg) invert(1) !important;
+}

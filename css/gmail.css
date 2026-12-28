@@ -1,0 +1,3 @@
+html[data-google-dark] [style*="background-image"]:is([style*="/mail/themes/"], [style*="/themes/"][style*="gstatic.com"]) {
+  filter: hue-rotate(50deg) invert(1) !important;
+}

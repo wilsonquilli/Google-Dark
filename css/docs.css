@@ -1,0 +1,16 @@
+/* Google Docs. The engine already makes the editor, menus, dialogs and the page itself (black page, white text) dark. This adds the red page outlines. */
+
+html[data-google-dark] .kix-page-paginated,
+html[data-google-dark] .kix-page {
+  box-shadow:
+    0 0 0 2px #4e8cff,
+    0 0 26px rgba(78, 140, 255, 0.35) !important;
+}
+
+html[data-google-dark] .kix-page-compact::before {
+  border-color: #4e8cff !important;
+}
+
+html[data-google-dark] .kix-cursor-caret {
+  border-color: #4079e1 !important;
+}
