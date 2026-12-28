@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Dark Docs",
+  "version": "1.0.1",
+  "description": "Toggle a black Google Docs editor with white text and bold page outlines.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["https://docs.google.com/document/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://docs.google.com/document/*"],
+      "js": ["contentScript.js"],
+      "css": ["darkDocs.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "assets/dark.png",
+    "48": "assets/dark.png",
+    "128": "assets/dark.png"
+  },
+  "action": {
+    "default_title": "Toggle Dark Docs",
+    "default_icon": {
+      "16": "assets/dark.png",
+      "48": "assets/dark.png",
+      "128": "assets/dark.png"
+    }
+  }
+}
