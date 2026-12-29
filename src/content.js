@@ -4,7 +4,6 @@
 
   const ATTR = "data-google-dark";
   const APP_ATTR = "data-gd-app";
-  const NATIVE_ATTR = "data-gd-native-dark";
   const BUTTON_ID = "google-dark-toggle";
   const CACHE_KEY = "google-dark-cache";
   const MEDIA_ATTR = "data-gd-media-view";
@@ -24,7 +23,6 @@
   if (!app) return;
 
   let settings = readCache() || DEFAULTS;
-  let nativeDark = false;
   let mediaView = app === "drive" && location.pathname.startsWith("/file/");
   let logos = [];
   let logoOverlay = null;
@@ -43,7 +41,6 @@
   whenBodyReady(() => {
     mountButton();
     render();
-    watchForNativeDark();
     watchPage();
   });
 
@@ -139,51 +136,10 @@
 
   function render() {
     const root = document.documentElement;
-    root.toggleAttribute(ATTR, isOn() && !nativeDark && !mediaView);
-    root.toggleAttribute(NATIVE_ATTR, isOn() && nativeDark);
+    root.toggleAttribute(ATTR, isOn() && !mediaView);
     root.toggleAttribute(MEDIA_ATTR, isOn() && mediaView);
     updateButton();
     if (document.body) placeLogo();
-  }
-
-  function watchForNativeDark() {
-    const check = () => {
-      const wasDark = nativeDark;
-      nativeDark = pageIsNativelyDark();
-      if (wasDark !== nativeDark) render();
-    };
-    check();
-    window.addEventListener("load", check, { once: true });
-    [1500, 4000, 9000].forEach((ms) => setTimeout(check, ms));
-    window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => setTimeout(check, 500));
-  }
-
-  function pageIsNativelyDark() {
-    const points = [
-      [0.5, 0.5], [0.3, 0.6], [0.7, 0.4]
-    ];
-    let dark = 0;
-    let light = 0;
-    for (const [fx, fy] of points) {
-      const luminance = backgroundLuminanceAt(innerWidth * fx, innerHeight * fy);
-      if (luminance === null) continue;
-      if (luminance < 0.2) dark += 1;
-      else light += 1;
-    }
-    return dark > light;
-  }
-
-  function backgroundLuminanceAt(x, y) {
-    const stack = document.elementsFromPoint?.(x, y) || [];
-    for (const el of stack) {
-      if (el.id === BUTTON_ID || el.closest?.(`#${BUTTON_ID}`)) continue;
-      const match = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
-      if (!match) continue;
-      const [r, g, b, a = 1] = match.map(Number);
-      if (a < 0.5) continue;
-      return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-    }
-    return null;
   }
 
   const LOGO_WORDS = {
@@ -241,7 +197,7 @@
   function placeLogo() {
     const target = logos.find((el) => el.isConnected && el.getBoundingClientRect().width > 4);
     const rect = target?.getBoundingClientRect();
-    const show = Boolean(isOn() && !nativeDark && !mediaView && rect && rect.height > 4 &&
+    const show = Boolean(isOn() && !mediaView && rect && rect.height > 4 &&
       rect.bottom > 0 && rect.top < innerHeight && !logoCovered(target, rect));
 
     if (!show) {
@@ -389,10 +345,6 @@
       ? `Turn Google Dark off (Alt+Shift+D). Drag to move.`
       : `Turn Google Dark on (Alt+Shift+D). Drag to move.`;
 
-    if (on && nativeDark) {
-      label = "Dark: native";
-      title = `${name} is already using Google's own dark theme. Switch ${name} to its light theme and Google Dark will apply red & black.`;
-    }
     if (settings.enabled && settings.apps[app] === false) {
       title = `Google Dark is switched off for ${name} (right-click the toolbar icon to change). Click to turn it back on here.`;
     }
