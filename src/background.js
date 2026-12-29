@@ -51,7 +51,7 @@ async function toggle(tab) {
 }
 
 function iconPaths(app) {
-  const name = app || "docs";
+  const name = app || "extension-logo";
   return {
     16: `icons/${name}-16.png`,
     32: `icons/${name}-32.png`,
