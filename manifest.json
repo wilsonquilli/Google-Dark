@@ -1,9 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Google Dark",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "One click turns Google Docs, Sheets, Slides, Gmail, Drive and Classroom red & black.",
-  "permissions": ["storage", "contextMenus"],
+  "permissions": [
+    "storage",
+    "contextMenus"
+  ],
   "host_permissions": [
     "https://docs.google.com/*",
     "https://mail.google.com/*",
@@ -15,45 +18,110 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://docs.google.com/document/*"],
-      "css": ["css/engine.css", "css/docs.css"],
-      "js": ["src/content.js"],
+      "matches": [
+        "https://docs.google.com/document/*"
+      ],
+      "css": [
+        "css/engine.css",
+        "css/docs.css"
+      ],
+      "js": [
+        "src/content.js"
+      ],
       "run_at": "document_start"
     },
     {
-      "matches": ["https://docs.google.com/spreadsheets/*"],
-      "css": ["css/engine.css"],
-      "js": ["src/content.js"],
+      "matches": [
+        "https://docs.google.com/document/*"
+      ],
+      "js": [
+        "src/docs-images.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://docs.google.com/spreadsheets/*"
+      ],
+      "css": [
+        "css/engine.css"
+      ],
+      "js": [
+        "src/content.js"
+      ],
       "run_at": "document_start"
     },
     {
-      "matches": ["https://docs.google.com/presentation/*"],
-      "css": ["css/engine.css", "css/slides.css"],
-      "js": ["src/content.js"],
+      "matches": [
+        "https://docs.google.com/presentation/*"
+      ],
+      "css": [
+        "css/engine.css",
+        "css/slides.css"
+      ],
+      "js": [
+        "src/content.js"
+      ],
       "run_at": "document_start"
     },
     {
-      "matches": ["https://mail.google.com/*"],
-      "css": ["css/engine.css", "css/gmail.css"],
-      "js": ["src/content.js"],
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "css": [
+        "css/engine.css",
+        "css/gmail.css"
+      ],
+      "js": [
+        "src/content.js"
+      ],
       "run_at": "document_start"
     },
     {
-      "matches": ["https://drive.google.com/*"],
-      "css": ["css/engine.css"],
-      "js": ["src/content.js"],
+      "matches": [
+        "https://drive.google.com/*"
+      ],
+      "css": [
+        "css/engine.css"
+      ],
+      "js": [
+        "src/content.js"
+      ],
       "run_at": "document_start"
     },
     {
-      "matches": ["https://classroom.google.com/*"],
-      "css": ["css/engine.css", "css/classroom.css"],
-      "js": ["src/content.js"],
+      "matches": [
+        "https://classroom.google.com/*"
+      ],
+      "css": [
+        "css/engine.css",
+        "css/classroom.css"
+      ],
+      "js": [
+        "src/content.js"
+      ],
       "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/*.png"
+      ],
+      "matches": [
+        "https://docs.google.com/*",
+        "https://mail.google.com/*",
+        "https://drive.google.com/*",
+        "https://classroom.google.com/*"
+      ]
     }
   ],
   "commands": {
     "toggle-dark": {
-      "suggested_key": { "default": "Alt+Shift+D" },
+      "suggested_key": {
+        "default": "Alt+Shift+D"
+      },
       "description": "Toggle Google Dark"
     }
   },

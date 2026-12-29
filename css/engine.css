@@ -4,8 +4,8 @@ html[data-google-dark] {
   background-color: #ffffff !important;
 }
 
-html[data-google-dark] :is(img, video, image, object, embed):not([src*="/icons/material"]):not([src*="/ui/v1/icons/"]):not([src$=".svg"]):not([src^="data:image/svg"]),
-html[data-google-dark] iframe:is([src*="youtube.com"], [src*="youtube-nocookie.com"], [src*="vimeo.com"]),
+html[data-google-dark] :is(img, video, image, object, embed):not([src*="/icons/material"]):not([src*="/ui/v1/icons/"]):not([src$=".svg"]):not([src^="data:image/svg"]):not([src*="/templates/"]):not(.docs-homescreen-templates-templateview *),
+html[data-google-dark] iframe:is([src*="youtube"], [src*="vimeo.com"], [src*="/videoplayback"]),
 html[data-google-dark] [style*="background-image"]:is([style*="googleusercontent.com"], [style*="ytimg.com"]),
 html[data-google-dark] .gd-true-color {
   filter: hue-rotate(50deg) invert(1) !important;
@@ -13,6 +13,36 @@ html[data-google-dark] .gd-true-color {
 
 html[data-google-dark] :is(.gd-true-color, [style*="background-image"]:is([style*="googleusercontent.com"], [style*="ytimg.com"])) :is(img, video, image, .gd-true-color) {
   filter: none !important;
+}
+
+html[data-google-dark] :is(.gd-logo-img, .gd-logo-svg, .docs-branding-icon-img) {
+  visibility: hidden !important;
+}
+
+#google-dark-logo {
+  position: fixed !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  border-radius: 22% !important;
+  background: var(--gd-logo) center / cover no-repeat !important;
+}
+
+#google-dark-logo:not(:popover-open) {
+  display: none !important;
+}
+
+html[data-google-dark] :is(:modal, :popover-open):not(#google-dark-logo) {
+  filter: invert(1) hue-rotate(-50deg) !important;
 }
 
 @media print {

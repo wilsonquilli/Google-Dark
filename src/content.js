@@ -7,6 +7,7 @@
   const NATIVE_ATTR = "data-gd-native-dark";
   const BUTTON_ID = "google-dark-toggle";
   const CACHE_KEY = "google-dark-cache";
+  const MEDIA_ATTR = "data-gd-media-view";
 
   const DEFAULTS = {
     enabled: false,
@@ -24,6 +25,9 @@
 
   let settings = readCache() || DEFAULTS;
   let nativeDark = false;
+  let mediaView = false;
+  let logos = [];
+  let logoOverlay = null;
   let alive = true;
 
   document.documentElement.setAttribute(APP_ATTR, app);
@@ -40,6 +44,7 @@
     mountButton();
     render();
     watchForNativeDark();
+    watchPage();
   });
 
   function detectApp({ hostname, pathname }) {
@@ -134,9 +139,11 @@
 
   function render() {
     const root = document.documentElement;
-    root.toggleAttribute(ATTR, isOn() && !nativeDark);
+    root.toggleAttribute(ATTR, isOn() && !nativeDark && !mediaView);
     root.toggleAttribute(NATIVE_ATTR, isOn() && nativeDark);
+    root.toggleAttribute(MEDIA_ATTR, isOn() && mediaView);
     updateButton();
+    if (document.body) placeLogo();
   }
 
   function watchForNativeDark() {
@@ -177,6 +184,155 @@
       return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
     }
     return null;
+  }
+
+  const LOGO_WORDS = {
+    docs: ["docs"], sheets: ["sheets"], slides: ["slides"],
+    gmail: ["gmail"], drive: ["drive"], classroom: ["classroom"]
+  }[app];
+  const LOGO_LABELS = new RegExp(`^(google )?(${LOGO_WORDS.join("|")})( home)?$`, "i");
+  function setLogoUrl() {
+    try {
+      document.documentElement.style.setProperty(
+        "--gd-logo",
+        `url("${chrome.runtime.getURL(`icons/${app}-128.png`)}")`
+      );
+    } catch (_error) {
+      //Extension reloaded: Google's logo simply stays.
+    }
+  }
+
+  function findLogos() {
+    const editorLogo = document.querySelector(".docs-branding-icon");
+    if (editorLogo) {
+      logos = [editorLogo];
+      return;
+    }
+    if (logos.length && logos.every((el) => el.isConnected)) return;
+
+    const found = new Set();
+    const inHeader = (el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.top < 110 && rect.left < innerWidth / 2;
+    };
+
+    for (const img of document.querySelectorAll('img[src*="branding/product"], img[src*="logo_"], img[alt]')) {
+      const src = (img.getAttribute("src") || "").toLowerCase();
+      const alt = (img.getAttribute("alt") || "").trim();
+      const bySrc = (src.includes("branding/product") || src.includes("logo_")) &&
+        LOGO_WORDS.some((word) => src.includes(word));
+      if ((bySrc || LOGO_LABELS.test(alt)) && inHeader(img)) found.add(img);
+    }
+
+    for (const link of document.querySelectorAll("a[aria-label], a[title], [role=banner] a")) {
+      const label = (link.getAttribute("aria-label") || link.getAttribute("title") || "").trim();
+      if (!LOGO_LABELS.test(label) || !inHeader(link)) continue;
+      const graphic = link.querySelector("img, svg");
+      if (graphic && inHeader(graphic)) found.add(graphic);
+    }
+
+    for (const el of found) {
+      el.classList.add(el.tagName.toLowerCase() === "img" ? "gd-logo-img" : "gd-logo-svg");
+    }
+    logos = [...found];
+  }
+
+  function placeLogo() {
+    const target = logos.find((el) => el.isConnected);
+    const rect = target?.getBoundingClientRect();
+    let show = Boolean(isOn() && !nativeDark && !mediaView && rect && rect.width > 4 && rect.height > 4 &&
+      rect.bottom > 0 && rect.top < innerHeight);
+
+    if (show) {
+      const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      if (top && top !== target && !target.contains(top) && !top.contains(target)) show = false;
+      window.__gdTop = top && (top.tagName + "." + top.className + "#" + top.id);
+    }
+
+    document.documentElement.dataset.gdDebug = JSON.stringify({n: logos.length, show, on: isOn(), nativeDark, mediaView, r: rect && [rect.width, rect.height], top: window.__gdTop});
+    if (!show) {
+      if (logoOverlay?.matches(":popover-open")) logoOverlay.hidePopover();
+      return;
+    }
+
+    if (!logoOverlay) {
+      logoOverlay = document.createElement("div");
+      logoOverlay.id = "google-dark-logo";
+      logoOverlay.setAttribute("popover", "manual");
+      logoOverlay.setAttribute("aria-hidden", "true");
+    }
+    if (logoOverlay.parentElement !== document.body) document.body.appendChild(logoOverlay);
+
+    const size = Math.min(rect.width, rect.height);
+    Object.assign(logoOverlay.style, {
+      left: `${rect.left}px`,
+      top: `${rect.top + (rect.height - size) / 2}px`,
+      width: `${size}px`,
+      height: `${size}px`
+    });
+    if (typeof logoOverlay.showPopover === "function" && !logoOverlay.matches(":popover-open")) {
+      try {
+        logoOverlay.showPopover();
+      } catch (_error) {
+        //Not attached yet; the next scan will retry.
+      }
+    }
+  }
+
+  function detectMediaView() {
+    if (!["drive", "gmail", "classroom"].includes(app)) return false;
+
+    const viewport = innerWidth * innerHeight;
+    const big = (el, share) => {
+      const rect = el.getBoundingClientRect();
+      const w = Math.min(rect.right, innerWidth) - Math.max(rect.left, 0);
+      const h = Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0);
+      return w > 0 && h > 0 && w * h >= viewport * share && getComputedStyle(el).visibility !== "hidden";
+    };
+
+    for (const video of document.querySelectorAll("video")) {
+      if (big(video, 0.12)) return true;
+    }
+    for (const frame of document.querySelectorAll("iframe")) {
+      const src = frame.getAttribute("src") || "";
+      if (/youtube|\/videoplayback|\/preview|video/i.test(src) && big(frame, 0.12)) return true;
+    }
+    for (const img of document.querySelectorAll('[role="dialog"] img, img[src^="blob:"]')) {
+      if (big(img, 0.2)) return true;
+    }
+    if (app === "drive") {
+      for (const img of document.querySelectorAll("img")) {
+        if (big(img, 0.35)) return true;
+      }
+    }
+    return false;
+  }
+
+  function watchPage() {
+    setLogoUrl();
+    let queued = false;
+    const scan = () => {
+      document.documentElement.dataset.gdScan = String(Date.now());
+      queued = false;
+      findLogos();
+      const next = detectMediaView() || Boolean(document.fullscreenElement);
+      if (next !== mediaView) {
+        mediaView = next;
+        render();
+      }
+      placeLogo();
+    };
+    const queue = () => {
+      if (queued) return;
+      queued = true;
+      setTimeout(scan, 400);
+    };
+    scan();
+    new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", queue);
+    window.addEventListener("scroll", () => placeLogo(), { capture: true, passive: true });
+    document.addEventListener("fullscreenchange", queue);
+    document.addEventListener("click", queue, true);
   }
 
   function whenBodyReady(callback) {
