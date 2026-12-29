@@ -25,7 +25,7 @@
 
   let settings = readCache() || DEFAULTS;
   let nativeDark = false;
-  let mediaView = false;
+  let mediaView = app === "drive" && location.pathname.startsWith("/file/");
   let logos = [];
   let logoOverlay = null;
   let alive = true;
@@ -191,21 +191,11 @@
     gmail: ["gmail"], drive: ["drive"], classroom: ["classroom"]
   }[app];
   const LOGO_LABELS = new RegExp(`^(google )?(${LOGO_WORDS.join("|")})( home)?$`, "i");
-  function setLogoUrl() {
-    try {
-      document.documentElement.style.setProperty(
-        "--gd-logo",
-        `url("${chrome.runtime.getURL(`icons/${app}-128.png`)}")`
-      );
-    } catch (_error) {
-      //Extension reloaded: Google's logo simply stays.
-    }
-  }
-
   function findLogos() {
-    const editorLogo = document.querySelector(".docs-branding-icon");
-    if (editorLogo) {
-      logos = [editorLogo];
+    const editorLogos = [...document.querySelectorAll(".docs-branding-icon")]
+      .filter((el) => el.getBoundingClientRect().width > 0);
+    if (editorLogos.length) {
+      logos = editorLogos;
       return;
     }
     if (logos.length && logos.every((el) => el.isConnected)) return;
@@ -237,19 +227,23 @@
     logos = [...found];
   }
 
-  function placeLogo() {
-    const target = logos.find((el) => el.isConnected);
-    const rect = target?.getBoundingClientRect();
-    let show = Boolean(isOn() && !nativeDark && !mediaView && rect && rect.width > 4 && rect.height > 4 &&
-      rect.bottom > 0 && rect.top < innerHeight);
+  const COVERS = '[role="menu"], [role="dialog"], [role="listbox"], [role="tooltip"], dialog, .goog-menu, .docs-material-menu, .jfk-bubble';
 
-    if (show) {
-      const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      if (top && top !== target && !target.contains(top) && !top.contains(target)) show = false;
-      window.__gdTop = top && (top.tagName + "." + top.className + "#" + top.id);
+  function logoCovered(target, rect) {
+    const stack = document.elementsFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    for (const el of stack) {
+      if (el === target || target.contains(el) || el.contains(target)) return false;
+      if (el.id !== "google-dark-logo" && el.closest(COVERS)) return true;
     }
+    return false;
+  }
 
-    document.documentElement.dataset.gdDebug = JSON.stringify({n: logos.length, show, on: isOn(), nativeDark, mediaView, r: rect && [rect.width, rect.height], top: window.__gdTop});
+  function placeLogo() {
+    const target = logos.find((el) => el.isConnected && el.getBoundingClientRect().width > 4);
+    const rect = target?.getBoundingClientRect();
+    const show = Boolean(isOn() && !nativeDark && !mediaView && rect && rect.height > 4 &&
+      rect.bottom > 0 && rect.top < innerHeight && !logoCovered(target, rect));
+
     if (!show) {
       if (logoOverlay?.matches(":popover-open")) logoOverlay.hidePopover();
       return;
@@ -262,14 +256,25 @@
       logoOverlay.setAttribute("aria-hidden", "true");
     }
     if (logoOverlay.parentElement !== document.body) document.body.appendChild(logoOverlay);
-
     const size = Math.min(rect.width, rect.height);
-    Object.assign(logoOverlay.style, {
+    let image = "";
+    try {
+      image = `url("${chrome.runtime.getURL(`icons/${app}-128.png`)}")`;
+    } catch (_error) {
+      return; 
+    }
+    const style = {
+      inset: "auto",
       left: `${rect.left}px`,
       top: `${rect.top + (rect.height - size) / 2}px`,
       width: `${size}px`,
-      height: `${size}px`
-    });
+      height: `${size}px`,
+      "background-image": image
+    };
+    for (const [prop, value] of Object.entries(style)) {
+      logoOverlay.style.setProperty(prop, value, "important");
+    }
+
     if (typeof logoOverlay.showPopover === "function" && !logoOverlay.matches(":popover-open")) {
       try {
         logoOverlay.showPopover();
@@ -282,20 +287,32 @@
   function detectMediaView() {
     if (!["drive", "gmail", "classroom"].includes(app)) return false;
 
+    if (app === "drive" && /^\/file\//.test(location.pathname)) return true;
+
     const viewport = innerWidth * innerHeight;
     const big = (el, share) => {
       const rect = el.getBoundingClientRect();
       const w = Math.min(rect.right, innerWidth) - Math.max(rect.left, 0);
       const h = Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0);
-      return w > 0 && h > 0 && w * h >= viewport * share && getComputedStyle(el).visibility !== "hidden";
+      if (w <= 0 || h <= 0 || w * h < viewport * share) return false;
+      const style = getComputedStyle(el);
+      return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0;
+    };
+
+    const centered = (el) => {
+      const rect = el.getBoundingClientRect();
+      const x = (rect.left + rect.right) / 2;
+      return Math.abs(x - innerWidth / 2) < innerWidth * 0.2;
     };
 
     for (const video of document.querySelectorAll("video")) {
-      if (big(video, 0.12)) return true;
+      if (big(video, 0.04)) return true;
     }
     for (const frame of document.querySelectorAll("iframe")) {
       const src = frame.getAttribute("src") || "";
-      if (/youtube|\/videoplayback|\/preview|video/i.test(src) && big(frame, 0.12)) return true;
+      if (app === "drive" ? big(frame, 0.25) && centered(frame) : /youtube|\/videoplayback|\/preview|video/i.test(src) && big(frame, 0.12)) {
+        return true;
+      }
     }
     for (const img of document.querySelectorAll('[role="dialog"] img, img[src^="blob:"]')) {
       if (big(img, 0.2)) return true;
@@ -309,10 +326,8 @@
   }
 
   function watchPage() {
-    setLogoUrl();
     let queued = false;
     const scan = () => {
-      document.documentElement.dataset.gdScan = String(Date.now());
       queued = false;
       findLogos();
       const next = detectMediaView() || Boolean(document.fullscreenElement);

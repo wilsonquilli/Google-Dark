@@ -34,7 +34,10 @@ html[data-google-dark] :is(.gd-logo-img, .gd-logo-svg, .docs-branding-icon-img) 
   overflow: hidden !important;
   pointer-events: none !important;
   border-radius: 22% !important;
-  background: var(--gd-logo) center / cover no-repeat !important;
+  background-position: center !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  background-color: transparent !important;
 }
 
 #google-dark-logo:not(:popover-open) {
